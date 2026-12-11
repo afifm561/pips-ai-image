@@ -228,7 +228,7 @@ footer b{color:var(--ink)}
       <h1>Semua tools.<br>Satu <span class="hl">browser.</span></h1>
       <p class="sub">Gambar, PDF, data, teks, dan kode. <b>Semua diproses langsung di perangkat ini</b> — file kamu tidak pernah keluar dari browser.</p>
       <p class="sub2">Kompres gambar, gabung PDF, format JSON, bikin QR, dan banyak lagi. Tanpa install, tanpa watermark.</p>
-      <div class="row" style="margin-top:22px"><button class="btn" id="heroSvc" type="button">Layanan berbayar — mulai $1</button></div>
+      <div class="row" style="margin-top:22px"><button class="btn" id="heroSvc" type="button">Layanan berbayar — mulai $0.2</button></div>
       <div class="steps">
         <div class="step"><div class="n">1</div><h3>Pilih</h3><p>Ambil tool yang kamu butuh dari daftar di bawah.</p></div>
         <div class="step"><div class="n">2</div><h3>Masukkan</h3><p>Tempel teks atau jatuhkan file ke dalam tool-nya.</p></div>
@@ -260,7 +260,7 @@ footer b{color:var(--ink)}
           <div class="svccard">
             <span class="tic" style="color:var(--accent)">✦</span>
             <h3>AI Image</h3>
-            <div class="price">$1<span> / gambar</span></div>
+            <div class="price">$0.2<span> / gambar</span></div>
             <p>Gambar AI custom dari deskripsimu: ilustrasi, konsep logo, gambar produk, konten media sosial, thumbnail. Dikirim sebagai PNG/JPG resolusi tinggi ke email kamu.</p>
             <ul class="svclist">
               <li>1× revisi minor per gambar</li>
@@ -327,13 +327,13 @@ footer b{color:var(--ink)}
               <span class="grow"><label class="flabel" for="ordEmail">Email</label><input class="tin" id="ordEmail" type="email" placeholder="nama@email.com" autocomplete="email"></span>
             </div>
             <div class="row">
-              <span class="grow"><label class="flabel" for="ordService">Jenis layanan</label><select class="tin" id="ordService"><option value="ai">AI Image — $1 / gambar</option><option value="batch">Batch Processing File — mulai $1 / batch</option></select></span>
+              <span class="grow"><label class="flabel" for="ordService">Jenis layanan</label><select class="tin" id="ordService"><option value="ai">AI Image — $0.2 / gambar</option><option value="batch">Batch Processing File — mulai $1 / batch</option></select></span>
               <span><label class="flabel" id="qtyLabel" for="ordQty">Jumlah gambar</label><input class="tin" id="ordQty" type="number" min="1" max="500" value="1" style="width:130px"></span>
             </div>
             <label class="flabel" for="ordDesc">Deskripsi kebutuhan</label>
             <textarea class="ta" id="ordDesc" placeholder="Ceritakan yang kamu butuhkan: gaya gambar, ukuran, warna, jumlah file, format hasil, deadline…"></textarea>
             <div class="row" style="margin-top:18px;justify-content:space-between">
-              <span class="pill" id="ordTotal">Total: $1 · dibayar via task Azzle V2 (Base, AZL)</span>
+              <span class="pill" id="ordTotal">Total: $0.2 · dibayar via task Azzle V2 (Base, AZL)</span>
               <button class="btn" type="submit">Buat Order</button>
             </div>
             <div id="ordMsg"></div>
@@ -397,7 +397,7 @@ Token AZL     0x931517E9502F9d52CDF6F5AC7fca7925e2A1BBA3 · 18 desimal</div>
       <footer>
         <b style="color:var(--ink)">Cara kerja:</b> setiap tool di halaman ini berjalan dengan JavaScript di browser kamu. File yang kamu pilih tidak di-upload ke server mana pun — tutup tab ini dan semuanya hilang.<br>
         Pipora — tools gratis untuk gambar, PDF, teks, data, dan developer.<br>
-        <b style="color:var(--ink)">Layanan berbayar:</b> AI image $1/gambar dan batch processing file, dibayar aman lewat task Azzle V2 di jaringan Base (AZL) — dana terkunci per task di EscrowVault dan baru cair setelah hasil kamu terima.
+        <b style="color:var(--ink)">Layanan berbayar:</b> AI image $0.2/gambar dan batch processing file, dibayar aman lewat task Azzle V2 di jaringan Base (AZL) — dana terkunci per task di EscrowVault dan baru cair setelah hasil kamu terima.
       </footer>
     </div>
 
@@ -885,7 +885,7 @@ function updTotal(){
   var s=$("#ordService").value, q=Math.max(1,parseInt($("#ordQty").value)||1);
   $("#qtyLabel").textContent=SVC[s].qty;
   $("#ordTotal").textContent = s==="ai"
-    ? "Total: $"+q+" · "+q+" gambar × $1 · dibayar via task Azzle V2 (Base, AZL)"
+    ? "Total: $"+(q*0.2).toFixed(2)+" · "+q+" gambar × $0.2 · dibayar via task Azzle V2 (Base, AZL)"
     : "Estimasi: mulai $1 · total final dikonfirmasi via email sebelum task Azzle dibuat";
 }
 $("#ordService").addEventListener("change",updTotal);
@@ -912,9 +912,9 @@ $("#orderForm").addEventListener("submit",function(e){
   if(!desc) return fail("Isi deskripsi kebutuhan dulu, supaya pesanan bisa dikerjakan.");
   m.innerHTML="";
   var id="PPR-"+(100000+Math.floor(Math.random()*900000));
-  var total = svc==="ai" ? "$"+qty+" ("+qty+" gambar × $1)" : "mulai $1 — total final dikonfirmasi via email";
+  var total = svc==="ai" ? "$"+(qty*0.2).toFixed(2)+" ("+qty+" gambar × $0.2)" : "mulai $1 — total final dikonfirmasi via email";
   lastOrderText="ORDER PIPORA "+id+"\nNama: "+name+"\nEmail: "+email+"\nLayanan: "+SVC[svc].label+"\nJumlah: "+qty+" "+(svc==="ai"?"gambar":"file")+"\nTotal: "+total+"\nPembayaran: task Azzle V2 (Base, AZL) — post → claim → approve → fund\nStatus: Menunggu task on-chain dibuat\nDeskripsi: "+desc;
-  lastOrder={id:id, svc:svc, qty:qty, totalUsd:(svc==="ai"?qty:null)};
+  lastOrder={id:id, svc:svc, qty:qty, totalUsd:(svc==="ai"?qty*0.2:null)};
   if(!$("#pvEmail").value) $("#pvEmail").value=email;
   $("#resId").textContent=id;
   $("#resSummary").textContent=lastOrderText;
