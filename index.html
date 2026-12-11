@@ -1271,7 +1271,11 @@ function pvInit(){
       if(typeof data==="string"){ try{ data=JSON.parse(data); }catch(_){ return; } }
       pv.client.embeddedWallet.onMessage(data);
     });
-    return pv.client.user.get();
+    /* Belum login = belum ada token di storage (InMemoryCache kosong).
+       user.get() melempar "No tokens found in storage" pada kunjungan
+       pertama — itu keadaan logged-out normal, BUKAN kegagalan koneksi.
+       Jangan jadikan error: client tetap ready supaya sendCode jalan. */
+    return pv.client.user.get().catch(function(){ return null; });
   }).then(function(res){
     pv.state="ready";
     if(res && res.user){ pv.user=res.user; return pvSetupWallet(); }
