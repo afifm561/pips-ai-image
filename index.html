@@ -363,7 +363,7 @@ Worker Pipora       0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3</div>
               <div class="row" style="margin-top:4px">
                 <span class="grow"><label class="flabel" for="azBudget">Budget task (USDC) — AI Image $0.2/gambar, Batch mulai $1</label><input class="tin" id="azBudget" type="number" min="0.0001" max="49.99" step="any" value="0.2"></span>
               </div>
-              <p class="ordnote" style="margin-top:10px">Budget berasal dari deposit vault Nano kamu saat task dibuat — tidak ada transfer langsung ke alamat escrow. Jendela task: submit 12 jam, pick winner maks. 24 jam setelah jendela submit berakhir, deadline task 24 jam (batas maksimum kontrak Nano). Scope order (nomor order, layanan, jumlah, deliverable) diterbitkan on-chain; email dan nama kamu <b>tidak</b> ikut diterbitkan.</p>
+              <p class="ordnote" style="margin-top:10px">Budget berasal dari deposit vault Nano kamu saat task dibuat — tidak ada transfer langsung ke alamat escrow. Jendela task: submit 1 menit, pick winner maks. 24 jam setelah jendela submit berakhir, deadline task 24 jam (batas maksimum kontrak Nano). Scope order (nomor order, layanan, jumlah, deliverable) diterbitkan on-chain; email dan nama kamu <b>tidak</b> ikut diterbitkan.</p>
               <div class="outbox mono" id="azWalletInfo" style="font-size:12.5px">Saldo USDC, deposit Nano, dan quote fee dibaca dari blockchain setelah kamu masuk.</div>
               <div class="row" style="margin-top:12px">
                 <button class="btn light" type="button" id="azRefresh">Perbarui status on-chain</button>
@@ -895,7 +895,7 @@ var AZZLE_CFG = {
   scopeRegistry:"0x97FaF81D5c29D45cF18e56CE9BaabB6E1F840949",
   worker:"0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3",
   minBudget6:100n, maxBudget6:49990000n, maxDeposit6:50000000n,
-  submitWindowSec:43200, pickWindowSec:86400, taskWindowSec:86400
+  submitWindowSec:60, pickWindowSec:86400, taskWindowSec:86400
 };
 var AZSEL = { postMode:"0x6ef7ef50", publish:"0x0560c7a8", pick:"0xa62f4550",
   deposit:"0xb6b55f25", approve:"0x095ea7b3", balanceOf:"0x70a08231",
@@ -1462,7 +1462,7 @@ $("#azPost").addEventListener("click",function(){
     before=rs[2].ok?BigInt(rs[2].v):null;
     var data=azPostModeData(budget, Math.floor(Date.now()/1000));
     return azSimulate(pv.wallet.address, AZZLE_CFG.taskRegistry, data).then(function(){
-      azOk("Mengirim postMode(Bounty, "+azFmtUsdc6(budget)+" USDC, submit 12 jam, pick maks. 24 jam setelahnya) ke TaskRegistry Nano…");
+      azOk("Mengirim postMode(Bounty, "+azFmtUsdc6(budget)+" USDC, submit 1 menit, pick maks. 24 jam setelahnya) ke TaskRegistry Nano…");
       return azSend(AZZLE_CFG.taskRegistry, data);
     });
   }).then(function(r){
