@@ -190,6 +190,22 @@ footer b{color:var(--ink)}
 .walletstatus{font-size:14px;line-height:1.6;margin-top:4px}
 .walletstatus b{color:var(--ink)}
 
+/* Hasil gambar AI (dari link ?hasil=…) */
+.resultpanel{border:1px solid var(--accent);border-radius:var(--radius-s);background:var(--field);padding:18px;margin-bottom:14px;scroll-margin-top:158px}
+a.btn{text-decoration:none}
+.resultpanel .ordlabel{color:var(--accent)}
+.resulttitle{font-family:var(--disp);font-weight:400;text-transform:uppercase;letter-spacing:.03em;font-size:24px;margin:4px 0 6px}
+.resultmeta{color:var(--muted);font-size:13.5px;line-height:1.6;margin:0 0 14px;word-break:break-word}
+.resultframe{position:relative;overflow:hidden;border-radius:var(--radius-s);border:1px solid var(--line);background:var(--surface);max-width:760px}
+.resultframe img{display:block;width:100%;max-width:100%;height:auto}
+.wm-overlay{position:absolute;inset:-30%;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;gap:34px 44px;transform:rotate(-24deg);pointer-events:none;user-select:none;-webkit-user-select:none}
+.wm-overlay span{font-family:var(--disp);font-size:clamp(18px,4.5vw,30px);letter-spacing:.14em;color:rgba(255,255,255,.34);text-shadow:0 1px 10px rgba(0,0,0,.55);white-space:nowrap}
+.resultstatus{color:var(--muted);font-size:13.5px;margin:0 0 12px;font-family:"IBM Plex Mono",monospace}
+.resultstatus.err{color:#FF7A6B;font-family:inherit;font-weight:600}
+.resultnote{color:var(--muted);font-size:13.5px;line-height:1.65;margin:14px 0 0;max-width:760px}
+.resultnote b{color:var(--ink)}
+.resultactions{margin-top:16px}
+
 @media (max-width:820px){
   .layout{padding:0 16px 56px}
   .searchbox{order:3;flex:1 1 100%;max-width:none;margin-left:0}
@@ -262,7 +278,7 @@ footer b{color:var(--ink)}
             <span class="tic" style="color:var(--accent)">✦</span>
             <h3>AI Image</h3>
             <div class="price">$0.2<span> / gambar</span></div>
-            <p>Gambar AI custom dari deskripsimu: ilustrasi, konsep logo, gambar produk, konten media sosial, thumbnail. Dikirim sebagai PNG/JPG resolusi tinggi ke email kamu.</p>
+            <p>Gambar AI custom dari deskripsimu: ilustrasi, konsep logo, gambar produk, konten media sosial, thumbnail. Hasilnya tampil langsung di halaman order ini sebagai PNG/JPG resolusi tinggi — preview ber-watermark dulu, gambar final tanpa watermark setelah pembayaran/pick selesai.</p>
             <ul class="svclist">
               <li>1× revisi minor per gambar</li>
               <li>Estimasi selesai maks. 1×24 jam</li>
@@ -289,12 +305,26 @@ footer b{color:var(--ink)}
           <div class="step"><div class="n">1</div><h3>Isi form</h3><p>Buat order lewat form di bawah. Kamu menerima nomor order dan ringkasannya.</p></div>
           <div class="step"><div class="n">2</div><h3>Isi deposit</h3><p>Isi deposit USDC ke vault Nano Azzle dari embedded wallet kamu (approve persis, lalu deposit). Deposit ini yang mendanai budget + collateral task.</p></div>
           <div class="step"><div class="n">3</div><h3>Buat task Bounty</h3><p>Ordermu dibuat sebagai task Bounty Nano on-chain dan scope order diterbitkan on-chain (tanpa email kamu). Pipora submit hasil dari wallet worker-nya.</p></div>
-          <div class="step"><div class="n">4</div><h3>Pick winner</h3><p>Hasil dikirim ke email kamu. Puas, kamu pilih submission Pipora sebagai pemenang di halaman ini — budget USDC cair ke Pipora dan collateral kembali mengikuti aturan protokol.</p></div>
+          <div class="step"><div class="n">4</div><h3>Pick winner</h3><p>Preview hasil tampil di halaman ini. Puas, kamu pilih submission Pipora sebagai pemenang di halaman ini — budget USDC cair ke Pipora dan collateral kembali mengikuti aturan protokol.</p></div>
         </div>
 
         <div class="panel" id="orderPanel" style="margin-top:26px">
           <h2 style="font-size:27px">Form Order</h2>
           <p class="desc">Masuk dengan Privy untuk menyiapkan wallet pembayaran, isi form order, lalu jalankan alur task Azzle Nano di bawah form: isi deposit USDC → buat task Bounty → Pipora submit → kamu pick winner. Status tiap tahap dibaca langsung dari blockchain Base, bukan dikarang.</p>
+          <div class="resultpanel hidden" id="resultPanel">
+            <div class="ordlabel" id="resultKicker">Preview hasil</div>
+            <h3 class="resulttitle">Hasil gambar kamu</h3>
+            <p class="resultmeta hidden" id="resultMeta"></p>
+            <p class="resultstatus" id="resultStatus">Memuat gambar…</p>
+            <div class="resultframe hidden" id="resultFrame">
+              <img id="resultImg" alt="Hasil gambar AI Pipora">
+              <div class="wm-overlay hidden" id="resultWatermark" aria-hidden="true"></div>
+            </div>
+            <p class="resultnote" id="resultNote"></p>
+            <div class="row resultactions hidden" id="resultActions">
+              <a class="btn" id="resultDownload" href="#" target="_blank" rel="noopener noreferrer" download>Download gambar</a>
+            </div>
+          </div>
           <div class="walletbox" id="walletBox">
             <div class="row" style="justify-content:space-between">
               <div>
@@ -381,7 +411,7 @@ Worker Pipora       0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3</div>
                 <div class="row" style="margin-top:8px"><button class="btn" type="button" id="azDepFund" disabled>Isi Deposit Nano</button><span class="mono" id="azDepFundTx" style="font-size:12px"></span></div>
               </div></div>
               <div class="tstep todo" id="azS3"><span class="tdot">3</span><div><b>Buat task Bounty — postMode(BountyMode, budget, deadline, params) + publish scope</b><small>Dikirim dari wallet poster ke TaskRegistry Nano. Budget terkunci di escrow dari depositmu, entry + live reserve dikunci sebagai collateral, access fee dipotong dan tidak refundable. Setelah task terbuat, scope order diterbitkan on-chain lewat TaskScopeRegistry (tanpa email/nama).</small><div class="row" style="margin-top:8px"><button class="btn" type="button" id="azPost" disabled>Buat Task Nano</button><span class="mono" id="azPostTx" style="font-size:12px"></span></div></div></div>
-              <div class="tstep todo" id="azS4"><span class="tdot">4</span><div><b>Pipora submit hasil — dari wallet worker 0x1b9c…FFb3</b><small>Worker Pipora submit lewat halaman task Nano (link tampil setelah task terbuat) dan mengunci bond submit sebesar live reserve dari wallet-nya sendiri. Hasil gambar/file dikirim ke email kamu. Tahap ini bukan tombol di halaman ini karena wallet worker bukan wallet poster.</small><div class="outbox mono" id="azWorkerInfo" style="font-size:12.5px">Link task Nano dan status submission tampil di sini setelah task terbuat.</div></div></div>
+              <div class="tstep todo" id="azS4"><span class="tdot">4</span><div><b>Pipora submit hasil — dari wallet worker 0x1b9c…FFb3</b><small>Worker Pipora submit lewat halaman task Nano (link tampil setelah task terbuat) dan mengunci bond submit sebesar live reserve dari wallet-nya sendiri. Preview gambar tampil di panel “Hasil gambar kamu” di halaman ini; gambar final tanpa watermark dibuka setelah pembayaran/pick selesai. Tahap ini bukan tombol di halaman ini karena wallet worker bukan wallet poster.</small><div class="outbox mono" id="azWorkerInfo" style="font-size:12.5px">Link task Nano dan status submission tampil di sini setelah task terbuat.</div></div></div>
               <div class="tstep todo" id="azS5"><span class="tdot">5</span><div><b>Pick winner — pick(taskId, index)</b><small>Setelah hasil kamu terima dan puas, pilih submission dari wallet worker Pipora (0x1b9c…FFb3) di daftar bawah ini. Budget cair ke Pipora; jangan pick submission dari wallet lain.</small><div id="azPickList" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><span class="mono" id="azPickTx" style="font-size:12px"></span></div></div></div>
               <div class="tstep todo" id="azS6"><span class="tdot">6</span><div><b>Selesai — collateral &amp; payout</b><small>Setelah pick, task berstatus COMPLETED. Live reserve poster kembali ke deposit tersedia mengikuti aturan protokol; sisa deposit yang bisa ditarik (withdrawable) bisa ditarik lewat azzle.org/nano/wallet. Worker menarik payout + bond-nya lewat claim di halaman task Nano.</small></div></div>
             </div>
@@ -962,6 +992,70 @@ $("#orderForm").addEventListener("submit",function(e){
 });
 $("#resCopy").addEventListener("click",function(){ if(lastOrderText) copyText(lastOrderText,this); });
 
+/* ============ HASIL GAMBAR DARI LINK (?hasil=&order=&prompt=&final=) ============
+   Pipora mengirim link ke halaman ini berisi URL gambar https hasil order.
+   Tanpa final=1 gambar tampil sebagai preview ber-watermark dan tidak ada
+   tombol download; final=1 membuka gambar final tanpa watermark. */
+(function(){
+  var desc=$("#ordDesc");
+  if(desc) desc.addEventListener("input",function(){ desc.dataset.userTyped="1"; });
+  var params;
+  try{ params=new URLSearchParams(window.location.search); }catch(e){ return; }
+  var prompt=params.get("prompt");
+  if(prompt && desc && !desc.value.trim() && !desc.dataset.userTyped){
+    desc.value=prompt.slice(0,2000);
+    var svc=$("#ordService");
+    if(svc && svc.value!=="ai"){ svc.value="ai"; updTotal(); }
+  }
+  var raw=params.get("hasil");
+  if(!raw) return;
+  var imgUrl;
+  try{ imgUrl=new URL(raw); }catch(e){ return; }
+  if(imgUrl.protocol!=="https:" || !imgUrl.hostname) return;
+  var isFinal=params.get("final")==="1";
+  var order=(params.get("order")||"").trim().slice(0,64);
+  var panel=$("#resultPanel"), frame=$("#resultFrame"), img=$("#resultImg"),
+      status=$("#resultStatus"), wm=$("#resultWatermark"),
+      note=$("#resultNote"), actions=$("#resultActions"), dl=$("#resultDownload"),
+      meta=$("#resultMeta"), kicker=$("#resultKicker");
+  if(!panel||!frame||!img) return;
+  kicker.textContent=isFinal?"Gambar final":"Preview hasil";
+  if(order){
+    meta.textContent="Kode order: "+order;
+    meta.classList.remove("hidden");
+  }
+  img.alt="Hasil gambar AI Pipora"+(order?(" untuk order "+order):"")+(isFinal?" (gambar final)":" (preview ber-watermark)");
+  if(isFinal){
+    note.innerHTML="Ini <b>gambar final tanpa watermark</b>. Simpan file-nya lewat tombol di bawah.";
+    dl.href=imgUrl.href;
+    actions.classList.remove("hidden");
+  } else {
+    var marks="";
+    for(var i=0;i<24;i++) marks+="<span>PIPORA PREVIEW</span>";
+    wm.innerHTML=marks;
+    wm.classList.remove("hidden");
+    note.innerHTML="Ini <b>preview ber-watermark</b>. Gambar final tanpa watermark dibuka di halaman ini setelah pembayaran/pick selesai — lanjutkan alur order di bawah, lalu buka link final yang Pipora kirim.";
+    actions.classList.add("hidden");
+  }
+  status.textContent="Memuat gambar…";
+  status.classList.remove("err","hidden");
+  img.addEventListener("load",function(){
+    status.classList.add("hidden");
+    frame.classList.remove("hidden");
+  });
+  img.addEventListener("error",function(){
+    frame.classList.add("hidden");
+    status.textContent="Gambar gagal dimuat. Cek koneksi kamu, muat ulang halaman ini, atau minta link hasil yang baru ke Pipora.";
+    status.classList.add("err");
+    status.classList.remove("hidden");
+  });
+  panel.classList.remove("hidden");
+  img.src=imgUrl.href;
+  setTimeout(function(){
+    panel.scrollIntoView({behavior:"smooth",block:"start"});
+  },350);
+})();
+
 /* ============ PRIVY: LOGIN EMAIL + EMBEDDED WALLET (BASE) ============ */
 var pv={state:"loading", client:null, user:null, wallet:null, provider:null, initError:"", pendingEmail:""};
 function pvErrText(e){ if(!e) return "error tidak dikenal"; return e.message||e.error||String(e); }
@@ -1121,7 +1215,7 @@ function azScopeText(){
     kind:(lastOrder.svc==="ai"?"ai-image":"batch-processing"),
     order:lastOrder.id, qty:lastOrder.qty,
     deliver:(lastOrder.svc==="ai"
-      ? "PNG/JPG high-res image(s) delivered to customer email; 1 minor revision"
+      ? "PNG/JPG high-res image(s) shown on the Pipora order page (watermarked preview, final after pick); 1 minor revision"
       : "Processed file ZIP delivered to customer email"),
     worker:AZZLE_CFG.worker});
 }
