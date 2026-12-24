@@ -371,6 +371,7 @@ a.btn{text-decoration:none}
               <span class="pill" id="ordTotal">Total: $0.2 · 1 gambar × $0.2 · dibayar via task Azzle Nano (Base, USDC)</span>
               <button class="btn" type="submit">Buat Order</button>
             </div>
+            <p class="ordnote" style="margin-top:10px">Dengan klik <b>Buat Order</b>, prompt/deskripsi, nama, dan email kamu dikirim ke admin Pipora untuk memproses order ini.</p>
             <div id="ordMsg"></div>
           </form>
 
@@ -380,6 +381,7 @@ a.btn{text-decoration:none}
               <span class="statusbadge" id="resBadge"><span class="dot"></span><span id="resBadgeText">Menunggu deposit &amp; task on-chain dibuat</span></span>
             </div>
             <div class="outbox mono" id="resSummary"></div>
+            <div id="notifyMsg" role="status" aria-live="polite"></div>
             <div class="walletbox" style="margin-top:20px">
               <div class="ordlabel">Alur task Azzle Nano (Bounty) — Base mainnet (8453)</div>
               <div class="outbox mono" style="margin-top:10px;font-size:12px">TaskRegistry Nano   0x90eCe42394e5280d3DB34618984966E60a03cc5a
@@ -967,6 +969,52 @@ document.querySelectorAll("[data-order]").forEach(function(b){
 });
 var lastOrderText="";
 var lastOrder=null;
+/* Notifikasi order ke admin Pipora via FormSubmit (email).
+   FormSubmit membalas HTTP 200 juga saat error, dan field success bisa
+   berupa boolean true atau string "true" — keduanya harus dicek.
+   Kegagalan notifikasi tidak memblokir flow Nano, tapi statusnya jujur. */
+function notifyOrder(o){
+  var box=$("#notifyMsg");
+  function setStatus(text,ok){
+    if(!box) return;
+    box.innerHTML="";
+    var d=document.createElement("div");
+    d.className="msg "+(ok?"ok":"err");
+    d.textContent=text;
+    box.appendChild(d);
+  }
+  setStatus("Mengirim order ke Pipora…",true);
+  var payload={
+    _subject:"Pipora order masuk "+o.id,
+    _template:"table",
+    _captcha:"false",
+    _replyto:o.email,
+    _honey:"",
+    kode_order:o.id,
+    nama:o.name,
+    email:o.email,
+    layanan:o.layanan,
+    jumlah:o.qty+" "+o.unit,
+    total_usd:o.totalUsd,
+    prompt:o.desc,
+    halaman:"https://pipora.loc.cc/"
+  };
+  fetch("https://formsubmit.co/ajax/afifm561@gmail.com",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","Accept":"application/json"},
+    body:JSON.stringify(payload)
+  }).then(function(res){
+    return res.json().catch(function(){ return null; });
+  }).then(function(data){
+    if(data && (data.success===true || data.success==="true")){
+      setStatus("✓ Order terkirim ke Pipora. Tunggu link preview gambarnya sebelum isi deposit/buat task, karena jendela submit worker cuma 1 menit.",true);
+    } else {
+      setStatus("✗ Notifikasi order belum terkirim ke Pipora. Screenshot kode order "+o.id+" beserta prompt kamu, lalu kirim ke admin Pipora supaya order tetap diproses. Jangan isi deposit/buat task dulu sebelum admin mengonfirmasi.",false);
+    }
+  }).catch(function(){
+    setStatus("✗ Notifikasi order belum terkirim ke Pipora (koneksi gagal). Screenshot kode order "+o.id+" beserta prompt kamu, lalu kirim ke admin Pipora supaya order tetap diproses. Jangan isi deposit/buat task dulu sebelum admin mengonfirmasi.",false);
+  });
+}
 $("#orderForm").addEventListener("submit",function(e){
   e.preventDefault();
   var name=$("#ordName").value.trim(), email=$("#ordEmail").value.trim(),
@@ -988,6 +1036,12 @@ $("#orderForm").addEventListener("submit",function(e){
   $("#orderResult").classList.remove("hidden");
   azResetOrder();
   updDepositBtn();
+  notifyOrder({
+    id:id, name:name, email:email, layanan:SVC[svc].label,
+    qty:qty, unit:(svc==="ai"?"gambar":"file"),
+    totalUsd:(svc==="ai"?(qty*0.2).toFixed(2):"mulai 1 — total final dikonfirmasi via email"),
+    desc:desc
+  });
   document.getElementById("orderResult").scrollIntoView({behavior:"smooth"});
 });
 $("#resCopy").addEventListener("click",function(){ if(lastOrderText) copyText(lastOrderText,this); });
