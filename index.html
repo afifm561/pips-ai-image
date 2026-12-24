@@ -970,9 +970,12 @@ document.querySelectorAll("[data-order]").forEach(function(b){
 var lastOrderText="";
 var lastOrder=null;
 /* Notifikasi order ke admin Pipora via FormSubmit (email).
-   FormSubmit membalas HTTP 200 juga saat error, dan field success bisa
-   berupa boolean true atau string "true" — keduanya harus dicek.
-   Kegagalan notifikasi tidak memblokir flow Nano, tapi statusnya jujur. */
+   Payload sengaja minimal — hanya field yang teruji sukses ke endpoint
+   alias ini. FormSubmit membalas HTTP 200 juga saat error, field success
+   bisa boolean true atau string "true", dan responsnya bisa lambat
+   (~1-2 menit) — jadi kegagalan pertama di-retry sekali setelah 5 detik
+   sebelum status gagal ditampilkan. Kegagalan notifikasi tidak memblokir
+   flow Nano, tapi statusnya jujur. */
 function notifyOrder(o){
   var box=$("#notifyMsg");
   function setStatus(text,ok){
@@ -983,13 +986,10 @@ function notifyOrder(o){
     d.textContent=text;
     box.appendChild(d);
   }
-  setStatus("Mengirim order ke Pipora…",true);
+  setStatus("Mengirim order ke Pipora… (bisa sampai 1-2 menit, jangan tutup halaman ini)",true);
   var payload={
     _subject:"Pipora order masuk "+o.id,
-    _template:"table",
     _captcha:"false",
-    _replyto:o.email,
-    _honey:"",
     kode_order:o.id,
     nama:o.name,
     email:o.email,
@@ -999,21 +999,30 @@ function notifyOrder(o){
     prompt:o.desc,
     halaman:"https://pipora.loc.cc/"
   };
-  fetch("https://formsubmit.co/ajax/ff7d872018e7f9f33882fd34ebf2e74a",{
-    method:"POST",
-    headers:{"Content-Type":"application/json","Accept":"application/json"},
-    body:JSON.stringify(payload)
-  }).then(function(res){
-    return res.json().catch(function(){ return null; });
-  }).then(function(data){
-    if(data && (data.success===true || data.success==="true")){
-      setStatus("✓ Order terkirim ke Pipora. Tunggu link preview gambarnya sebelum isi deposit/buat task, karena jendela submit worker cuma 1 menit.",true);
-    } else {
-      setStatus("✗ Notifikasi order belum terkirim ke Pipora. Screenshot kode order "+o.id+" beserta prompt kamu, lalu kirim ke admin Pipora supaya order tetap diproses. Jangan isi deposit/buat task dulu sebelum admin mengonfirmasi.",false);
-    }
-  }).catch(function(){
-    setStatus("✗ Notifikasi order belum terkirim ke Pipora (koneksi gagal). Screenshot kode order "+o.id+" beserta prompt kamu, lalu kirim ke admin Pipora supaya order tetap diproses. Jangan isi deposit/buat task dulu sebelum admin mengonfirmasi.",false);
-  });
+  function attempt(retried){
+    fetch("https://formsubmit.co/ajax/ff7d872018e7f9f33882fd34ebf2e74a",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body:JSON.stringify(payload)
+    }).then(function(res){
+      return res.json().catch(function(){ return null; });
+    }).then(function(data){
+      if(data && (data.success===true || data.success==="true")){
+        setStatus("✓ Order terkirim ke Pipora. Tunggu link preview gambarnya sebelum isi deposit/buat task, karena jendela submit worker cuma 1 menit.",true);
+      } else if(!retried){
+        setTimeout(function(){ attempt(true); },5000);
+      } else {
+        setStatus("✗ Notifikasi order belum terkirim ke Pipora. Screenshot kode order "+o.id+" beserta prompt kamu, lalu kirim ke admin Pipora supaya order tetap diproses. Jangan isi deposit/buat task dulu sebelum admin mengonfirmasi.",false);
+      }
+    }).catch(function(){
+      if(!retried){
+        setTimeout(function(){ attempt(true); },5000);
+      } else {
+        setStatus("✗ Notifikasi order belum terkirim ke Pipora (koneksi gagal). Screenshot kode order "+o.id+" beserta prompt kamu, lalu kirim ke admin Pipora supaya order tetap diproses. Jangan isi deposit/buat task dulu sebelum admin mengonfirmasi.",false);
+      }
+    });
+  }
+  attempt(false);
 }
 $("#orderForm").addEventListener("submit",function(e){
   e.preventDefault();
