@@ -189,6 +189,12 @@ footer b{color:var(--ink)}
 .walletbox{border:1px solid var(--line);border-radius:var(--radius-s);background:var(--field);padding:18px;margin-bottom:10px}
 .walletstatus{font-size:14px;line-height:1.6;margin-top:4px}
 .walletstatus b{color:var(--ink)}
+html,body{overflow-x:clip}
+.tstep>div{flex:1 1 auto;min-width:0}
+.row .grow{min-width:0}
+#azPickList .mono{word-break:break-all}
+.statusbadge{white-space:normal}
+.panel,.walletbox,.outbox{max-width:100%}
 
 /* Hasil gambar AI (dari link ?hasil=…) */
 .resultpanel{border:1px solid var(--accent);border-radius:var(--radius-s);background:var(--field);padding:18px;margin-bottom:14px;scroll-margin-top:158px}
@@ -351,6 +357,15 @@ a.btn{text-decoration:none}
               </div>
             </div>
             <div id="pvMsg"></div>
+          </div>
+          <div class="walletbox" id="resumeBox" style="border-color:var(--accent)">
+            <div class="ordlabel" style="color:var(--accent)">Sudah punya task Nano? Lanjutkan di sini</div>
+            <p class="ordnote" style="margin-top:8px">Kalau task kamu sudah terbuat (misalnya kemarin) dan kamu balik untuk <b>pick winner</b>, jangan buat order baru. Masuk Privy di kotak di atas pakai <b>email yang sama</b> dengan saat membuat task, lalu muat nomor task-nya di sini — status, daftar submission, dan tombol <b>Pick</b> akan tampil lagi di tahap 5 di bawah form.</p>
+            <div class="row" style="margin-top:4px">
+              <span class="grow"><label class="flabel" for="azResumeId">Nomor task Nano yang sudah ada</label><input class="tin" id="azResumeId" type="number" min="1" step="1" inputmode="numeric" placeholder="mis. 32"></span>
+              <span style="align-self:flex-end"><button class="btn" type="button" id="azResumeBtn">Muat task</button></span>
+            </div>
+            <div id="azResumeMsg" role="status" aria-live="polite"></div>
           </div>
           <div class="walletbox">
             <div class="ordlabel">Biaya Azzle Nano — baca sebelum order</div>
@@ -1181,6 +1196,11 @@ function pvAfterLogin(){
   }).then(function(){
     pvSetMsg("✓ Masuk berhasil — embedded wallet Base siap untuk alur task Azzle.", true);
     pvRender(); updDepositBtn(); azRefreshInfo();
+    if(az.taskId!=null){
+      azResumeMsg("✓ Sudah masuk. Task Nano #"+az.taskId+" dimuat — tombol Pick ada di tahap 5 di bawah.",true);
+      var s5=document.getElementById("azS5");
+      if(s5) setTimeout(function(){ s5.scrollIntoView({behavior:"smooth",block:"center"}); },600);
+    }
   });
 }
 function pvReady(){
@@ -1230,7 +1250,7 @@ $("#pvLogout").addEventListener("click",function(){
    NanoTierPolicy.quoteFor(quoteIdFor(budget), budget); tidak ada angka
    fee yang dikarang. Worker submit dilakukan dari wallet worker Pipora
    di halaman task Nano, bukan dari halaman ini. */
-var az={taskId:null, chainState:null, busy:false,
+var az={taskId:null, chainState:null, busy:false, poster:null,
   usdcBalance:null, usdcAllowance:null, depositTotal:null, depositAvail:null,
   depositReserved:null, depositWithdrawable:null, intakePaused:null,
   maxDeposit:null, quote:null, quoteBudget:null, submissions:[]};
@@ -1305,10 +1325,16 @@ function azTry(p){
           .catch(function(e){ return {ok:false, err:pvErrText(e)}; });
 }
 function azRpc(method, params){
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ ctrl.abort(); },15000):null;
   return fetch(AZZLE_CFG.rpc,{method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params})})
+    body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params}),
+    signal:ctrl?ctrl.signal:undefined})
     .then(function(r){ return r.json(); })
-    .then(function(j){ if(j.error) throw new Error(j.error.message||"RPC error"); return j.result; });
+    .then(function(j){ if(j.error) throw new Error(j.error.message||"RPC error"); return j.result; })
+    .then(function(v){ if(timer) clearTimeout(timer); return v; },
+          function(e){ if(timer) clearTimeout(timer);
+            throw new Error(e&&e.name==="AbortError"?"RPC Base tidak menjawab dalam 15 detik — cek koneksi lalu tekan Perbarui status on-chain.":pvErrText(e)); });
 }
 function azCall(to, data){ return azRpc("eth_call",[{to:to,data:data},"latest"]); }
 function azSimulate(from, to, data){
@@ -1323,8 +1349,67 @@ function azSetStep(n, mode){
   s.classList.remove("done","current","todo"); s.classList.add(mode);
   var d=s.querySelector(".tdot"); if(d) d.textContent=(mode==="done"?"✓":String(n));
 }
+/* Task yang sudah terbuat harus bisa dilanjutkan setelah refresh/ganti
+   sesi: taskId + nomor order disimpan di localStorage browser ini saat
+   task berhasil dibuat (atau dimuat manual / lewat ?task=<id>), lalu
+   dimuat kembali saat halaman dibuka. Sesi Privy sendiri tetap di
+   memori halaman, jadi poster tetap masuk lagi dengan email yang sama
+   sebelum pick. */
+var AZ_STORE_KEY="pipora.nanoTask";
+function azSaveTaskRef(){
+  try{
+    if(az.taskId!=null) localStorage.setItem(AZ_STORE_KEY, JSON.stringify({
+      taskId:az.taskId, orderId:(lastOrder&&lastOrder.id)||null}));
+  }catch(e){}
+}
+function azReadTaskRef(){
+  try{
+    var raw=localStorage.getItem(AZ_STORE_KEY);
+    if(!raw) return null;
+    var o=JSON.parse(raw), id=parseInt(o&&o.taskId,10);
+    if(!(id>0)) return null;
+    return {taskId:id, orderId:(o.orderId?String(o.orderId).slice(0,64):null)};
+  }catch(e){ return null; }
+}
+function azResumeMsg(t,ok){
+  var m=$("#azResumeMsg");
+  if(m) m.innerHTML=t?'<div class="msg '+(ok?"ok":"err")+'">'+t+"</div>":"";
+}
+function azResumeTask(id, orderId, opts){
+  opts=opts||{};
+  id=parseInt(id,10);
+  if(!(id>0)){ azResumeMsg("Isi nomor task Nano yang valid dulu (angka, mis. 32).",false); return; }
+  az.taskId=id; az.chainState=null; az.submissions=[]; az.poster=null;
+  if(!lastOrder || lastOrder.resumed){
+    lastOrder={id:orderId||("TASK-"+id), svc:"ai", qty:1, desc:"", resumed:true};
+    lastOrderText="ORDER PIPORA "+lastOrder.id+"\nTask Azzle Nano: #"+id
+      +"\nStatus: task yang sudah ada dimuat kembali — lanjutkan pick winner di tahap 5.";
+    $("#resId").textContent=lastOrder.id;
+    $("#resSummary").textContent=lastOrderText;
+  }
+  var inp=$("#azResumeId"); if(inp) inp.value=id;
+  $("#orderResult").classList.remove("hidden");
+  azSaveTaskRef();
+  azResumeMsg("Memuat task Nano #"+id+" dari blockchain Base…",true);
+  azRender();
+  azLoadTask().then(function(){
+    var st=(az.chainState!==null&&az.chainState!==undefined)?(AZSTATES[az.chainState]||az.chainState):"gagal dibaca";
+    var loginHint=(pv.user&&pv.wallet)
+      ? ((az.poster&&pv.wallet.address.toLowerCase()!==az.poster.toLowerCase())
+          ? " Wallet yang masuk ("+pv.wallet.address+") bukan poster task ini ("+az.poster+") — keluar lalu masuk lagi pakai email poster yang sama sebelum pick."
+          : " Wallet poster cocok — tombol Pick ada di tahap 5 di bawah.")
+      : " Sekarang masuk Privy di kotak “Wallet pembayaran — Privy” di atas pakai email poster yang sama, lalu tombol Pick di tahap 5 bisa dipakai.";
+    azResumeMsg("✓ Task Nano #"+id+" dimuat — status "+st+", submission terbaca: "
+      +az.submissions.length+"."+loginHint,true);
+    azRender();
+    if(opts.scroll){
+      var target=document.getElementById("azS5")||document.getElementById("orderResult");
+      if(target) setTimeout(function(){ target.scrollIntoView({behavior:"smooth",block:"center"}); },350);
+    }
+  });
+}
 function azResetOrder(){
-  az.taskId=null; az.chainState=null; az.submissions=[];
+  az.taskId=null; az.chainState=null; az.submissions=[]; az.poster=null;
   ["azDepApproveTx","azDepFundTx","azPostTx","azPickTx"].forEach(function(id){ var t=document.getElementById(id); if(t) t.textContent=""; });
   var m=$("#depMsg"); if(m) m.innerHTML="";
   var ref=$("#azTaskRef"); if(ref) ref.textContent="Task on-chain: belum dibuat";
@@ -1377,14 +1462,16 @@ function azRenderPickList(){
   var pl=$("#azPickList"); if(!pl) return;
   if(az.taskId==null){ pl.innerHTML=""; return; }
   if(!az.submissions.length){
-    pl.innerHTML='<p class="ordnote">Belum ada submission terbaca on-chain. Tekan “Perbarui status on-chain” setelah Pipora submit.</p>';
+    pl.innerHTML='<p class="ordnote">Belum ada submission terbaca on-chain untuk task ini. Tekan “Perbarui status on-chain” setelah Pipora submit, atau muat nomor task yang benar lewat kotak “Sudah punya task Nano?” di atas form.</p>';
     return;
   }
+  var wrongPoster=!!(pv.wallet&&az.poster&&pv.wallet.address.toLowerCase()!==az.poster.toLowerCase());
   pl.innerHTML=az.submissions.map(function(x,i){
     var isWorker=x.worker.toLowerCase()===AZZLE_CFG.worker.toLowerCase();
     return '<div class="row" style="margin-top:6px;align-items:center"><span class="grow mono" style="font-size:12.5px">#'+i+" · "+x.worker+(isWorker?" · worker Pipora ✓":"")+'</span>'
-      +'<button class="btn light" type="button" data-pick="'+i+'"'+(az.chainState===5?" disabled":"")+'>Pick #'+i+"</button></div>";
-  }).join("");
+      +'<button class="btn light" type="button" data-pick="'+i+'"'+((az.chainState===5||wrongPoster)?" disabled":"")+'>Pick #'+i+"</button></div>";
+  }).join("")
+  +(wrongPoster?'<p class="ordnote">Wallet yang sedang masuk bukan poster task ini ('+az.poster+'). Keluar lalu masuk lagi pakai email poster yang sama supaya tombol Pick aktif.</p>':"");
   pl.querySelectorAll("[data-pick]").forEach(function(btn){
     btn.addEventListener("click",function(){ azPick(parseInt(btn.getAttribute("data-pick"),10)); });
   });
@@ -1392,7 +1479,7 @@ function azRenderPickList(){
 function azRender(){
   var ready=!!(pv.user&&pv.wallet&&pv.provider) && !az.busy;
   var b=azBudget6(), usdcIn=azUsdcIn();
-  var depOk=!!(ready && lastOrder && usdcIn && usdcIn>0n && usdcIn<=AZZLE_CFG.maxDeposit6
+  var depOk=!!(ready && lastOrder && !lastOrder.resumed && usdcIn && usdcIn>0n && usdcIn<=AZZLE_CFG.maxDeposit6
     && az.intakePaused===false);
   var depAppr=$("#azDepApprove"), depFund=$("#azDepFund");
   if(depAppr) depAppr.disabled=!depOk;
@@ -1465,8 +1552,10 @@ function azLoadTask(){
   return Promise.all([
     azTry(azTaskState(id)),
     azTry(azCall(AZZLE_CFG.bountyMode, AZSEL.submissionCount+azU256(BigInt(id)))),
-    azTry(azCall(AZZLE_CFG.scopeRegistry, AZSEL.scopeOf+azU256(BigInt(id))))
+    azTry(azCall(AZZLE_CFG.scopeRegistry, AZSEL.scopeOf+azU256(BigInt(id)))),
+    azTry(azCall(AZZLE_CFG.taskRegistry, AZSEL.tasks+azU256(BigInt(id))))
   ]).then(function(rs){
+    az.poster=(rs[3]&&rs[3].ok&&rs[3].v&&rs[3].v.length>=66)?azAddrFromWord(rs[3].v,0):null;
     var st=rs[0].ok?rs[0].v:null;
     var count=rs[1].ok?Number(BigInt(rs[1].v)):0;
     var subs=[];
@@ -1485,6 +1574,7 @@ function azLoadTask(){
         +" · submission: "+az.submissions.length
         +'<br><a href="https://www.azzle.org/nano/task?id='+id+'" target="_blank" rel="noopener noreferrer">azzle.org/nano/task?id='+id+"</a>"
         +" · market: "+'<a href="https://www.azzle.org/nano/market" target="_blank" rel="noopener noreferrer">azzle.org/nano/market</a>'
+        +(az.poster?("<br>Poster task ini: "+az.poster):"")
         +"<br>Worker Pipora submit dari "+AZZLE_CFG.worker;
       if(st!==null) azApplyState(st);
     });
@@ -1633,6 +1723,7 @@ $("#azPost").addEventListener("click",function(){
       :azCall(AZZLE_CFG.taskRegistry, AZSEL.taskCount).then(function(tc){ return Number(BigInt(tc)); });
     return resolveId.then(function(id){
       az.taskId=id;
+      azSaveTaskRef();
       azOk("Task Nano #"+id+" terbuat (tx "+r.hash+"). Menerbitkan scope order on-chain…");
       return azSend(AZZLE_CFG.scopeRegistry, azPublishData(id, scope)).then(function(r2){
         azOk("Task Nano #"+id+" terbuat dan scope order diterbitkan on-chain (publish tx "+r2.hash+"). "
@@ -1650,7 +1741,18 @@ $("#azPost").addEventListener("click",function(){
   }).then(function(){ az.busy=false; azRefreshInfo(); });
 });
 function azPick(index){
-  if(az.busy || !azGuard()) return;
+  if(az.busy) return;
+  if(!(pv.user&&pv.wallet&&pv.provider)){
+    azFail("Masuk dengan Privy dulu pakai email poster yang sama — pick dikirim dari embedded wallet poster.");
+    azResumeMsg("Task #"+az.taskId+" sudah dimuat. Masuk Privy di kotak “Wallet pembayaran — Privy” di atas pakai email poster yang sama, lalu kembali ke tahap 5 untuk Pick #"+index+".",false);
+    var wb=document.getElementById("walletBox");
+    if(wb) wb.scrollIntoView({behavior:"smooth",block:"center"});
+    setTimeout(function(){ var em=$("#pvEmail"); if(em) em.focus(); },500);
+    return;
+  }
+  if(!azGuard()) return;
+  if(az.poster&&pv.wallet.address.toLowerCase()!==az.poster.toLowerCase())
+    return azFail("Wallet yang masuk ("+pv.wallet.address+") bukan poster task #"+az.taskId+" ("+az.poster+") — keluar lalu masuk lagi pakai email poster yang sama.");
   if(az.taskId==null) return azFail("Task Nano belum terbuat.");
   var sub=az.submissions[index];
   if(sub && sub.worker.toLowerCase()!==AZZLE_CFG.worker.toLowerCase())
@@ -1680,6 +1782,24 @@ $("#azBudget").addEventListener("input",function(){
 });
 var azDepTimer=null;
 $("#azUsdcAmount").addEventListener("input",azRender);
+
+$("#azResumeBtn").addEventListener("click",function(){
+  azResumeTask($("#azResumeId").value, null, {scroll:true});
+});
+$("#azResumeId").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){ e.preventDefault(); azResumeTask(this.value, null, {scroll:true}); }
+});
+(function(){
+  var params=null;
+  try{ params=new URLSearchParams(window.location.search); }catch(e){}
+  var taskParam=params?params.get("task"):null;
+  if(taskParam&&parseInt(taskParam,10)>0){
+    azResumeTask(parseInt(taskParam,10), params.get("order"), {scroll:true});
+    return;
+  }
+  var saved=azReadTaskRef();
+  if(saved) azResumeTask(saved.taskId, saved.orderId, {scroll:false});
+})();
 
 function pvInit(){
   if(!window.PrivySDK || !window.PrivySDK.Privy){
