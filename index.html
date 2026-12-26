@@ -408,9 +408,9 @@ TaskScopeRegistry   0x97FaF81D5c29D45cF18e56CE9BaabB6E1F840949
 Token USDC          0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 · 6 desimal
 Worker Pipora       0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3</div>
               <div class="row" style="margin-top:4px">
-                <span class="grow"><label class="flabel" for="azBudget">Budget task (USDC) — AI Image $0.2/gambar, Batch mulai $1</label><input class="tin" id="azBudget" type="number" min="0.0001" max="49.99" step="any" value="0.2"></span>
+                <span class="grow"><label class="flabel" for="azBudget">Budget task (USDC) — AI Image $0.2/gambar, Batch mulai $1</label><input class="tin" id="azBudget" type="text" inputmode="decimal" autocomplete="off" value="0.2"></span>
               </div>
-              <p class="ordnote" style="margin-top:10px">Budget berasal dari deposit vault Nano kamu saat task dibuat — tidak ada transfer langsung ke alamat escrow. Jendela task: submit 1 menit, pick winner maks. 24 jam setelah jendela submit berakhir, deadline task 24 jam (batas maksimum kontrak Nano). Scope order (nomor order, layanan, jumlah, deliverable) diterbitkan on-chain; email dan nama kamu <b>tidak</b> ikut diterbitkan.</p>
+              <p class="ordnote" style="margin-top:10px">Budget berasal dari deposit vault Nano kamu saat task dibuat — tidak ada transfer langsung ke alamat escrow. Jendela task: submit 10 menit, pick winner maks. sampai deadline task ±24 jam (batas maksimum kontrak Nano). Scope order (nomor order, layanan, jumlah, deliverable) diterbitkan on-chain; email dan nama kamu <b>tidak</b> ikut diterbitkan.</p>
               <div class="outbox mono" id="azWalletInfo" style="font-size:12.5px">Saldo USDC, deposit Nano, dan quote fee dibaca dari blockchain setelah kamu masuk.</div>
               <div class="row" style="margin-top:12px">
                 <button class="btn light" type="button" id="azRefresh">Perbarui status on-chain</button>
@@ -421,13 +421,15 @@ Worker Pipora       0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3</div>
               <div class="tstep done" id="azS1"><span class="tdot">✓</span><div><b>Order dibuat</b><small>Detail pesanan tercatat dengan nomor order di atas.</small></div></div>
               <div class="tstep todo" id="azS2"><span class="tdot">2</span><div><b>Isi deposit Nano — approve USDC lalu deposit(amount)</b><small>Approve hanya sebesar jumlah persis yang kamu isi, ke UsdcDepositGateway Nano, lalu deposit mengkreditkannya ke DepositVault Nano atas nama wallet kamu. Untuk budget $0,2 deposit tersedia yang dibutuhkan 0,29 USDC (budget + entry 0,06 + live reserve 0,02 + access fee 0,01). Kalau intake gateway sedang pause, tahap ini diblokir dan alasannya tampil di bawah.</small>
                 <div class="row" style="margin-top:4px">
-                  <span class="grow"><label class="flabel" for="azUsdcAmount">Jumlah deposit (USDC, maks 50 per transaksi)</label><input class="tin" id="azUsdcAmount" type="number" min="0" max="50" step="any" value="0.29"></span>
+                  <span class="grow"><label class="flabel" for="azUsdcAmount">Jumlah deposit (USDC, maks 50 per transaksi)</label><input class="tin" id="azUsdcAmount" type="text" inputmode="decimal" autocomplete="off" value="0.29"></span>
                 </div>
                 <div class="outbox mono" id="azDepQuote" style="font-size:12.5px">Kebutuhan deposit dihitung dari quote NanoTierPolicy setelah kamu masuk dan membuat order.</div>
                 <div class="row" style="margin-top:8px"><button class="btn light" type="button" id="azDepApprove" disabled>Approve USDC</button><span class="mono" id="azDepApproveTx" style="font-size:12px"></span></div>
+                <p class="ordnote" id="azDepApproveHint" role="status" aria-live="polite" style="margin-top:6px;display:none"></p>
                 <div class="row" style="margin-top:8px"><button class="btn" type="button" id="azDepFund" disabled>Isi Deposit Nano</button><span class="mono" id="azDepFundTx" style="font-size:12px"></span></div>
+                <p class="ordnote" id="azDepFundHint" role="status" aria-live="polite" style="margin-top:6px;display:none"></p>
               </div></div>
-              <div class="tstep todo" id="azS3"><span class="tdot">3</span><div><b>Buat task Bounty — postMode(BountyMode, budget, deadline, params) + publish scope</b><small>Dikirim dari wallet poster ke TaskRegistry Nano. Budget terkunci di escrow dari depositmu, entry + live reserve dikunci sebagai collateral, access fee dipotong dan tidak refundable. Setelah task terbuat, scope order diterbitkan on-chain lewat TaskScopeRegistry (tanpa email/nama).</small><div class="row" style="margin-top:8px"><button class="btn" type="button" id="azPost" disabled>Buat Task Nano</button><span class="mono" id="azPostTx" style="font-size:12px"></span></div></div></div>
+              <div class="tstep todo" id="azS3"><span class="tdot">3</span><div><b>Buat task Bounty — postMode(BountyMode, budget, deadline, params) + publish scope</b><small>Dikirim dari wallet poster ke TaskRegistry Nano. Budget terkunci di escrow dari depositmu, entry + live reserve dikunci sebagai collateral, access fee dipotong dan tidak refundable. Setelah task terbuat, scope order diterbitkan on-chain lewat TaskScopeRegistry (tanpa email/nama).</small><div class="row" style="margin-top:8px"><button class="btn" type="button" id="azPost" disabled>Buat Task Nano</button><span class="mono" id="azPostTx" style="font-size:12px"></span></div><p class="ordnote" id="azPostHint" role="status" aria-live="polite" style="margin-top:6px;display:none"></p></div></div>
               <div class="tstep todo" id="azS4"><span class="tdot">4</span><div><b>Pipora submit hasil — dari wallet worker 0x1b9c…FFb3</b><small>Worker Pipora submit lewat halaman task Nano (link tampil setelah task terbuat) dan mengunci bond submit sebesar live reserve dari wallet-nya sendiri. Preview gambar tampil di panel “Hasil gambar kamu” di halaman ini; gambar final tanpa watermark dibuka setelah pembayaran/pick selesai. Tahap ini bukan tombol di halaman ini karena wallet worker bukan wallet poster.</small><div class="outbox mono" id="azWorkerInfo" style="font-size:12.5px">Link task Nano dan status submission tampil di sini setelah task terbuat.</div></div></div>
               <div class="tstep todo" id="azS5"><span class="tdot">5</span><div><b>Pick winner — pick(taskId, index)</b><small>Setelah hasil kamu terima dan puas, pilih submission dari wallet worker Pipora (0x1b9c…FFb3) di daftar bawah ini. Budget cair ke Pipora; jangan pick submission dari wallet lain.</small><div id="azPickList" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><span class="mono" id="azPickTx" style="font-size:12px"></span></div></div></div>
               <div class="tstep todo" id="azS6"><span class="tdot">6</span><div><b>Selesai — collateral &amp; payout</b><small>Setelah pick, task berstatus COMPLETED. Live reserve poster kembali ke deposit tersedia mengikuti aturan protokol; sisa deposit yang bisa ditarik (withdrawable) bisa ditarik lewat azzle.org/nano/wallet. Worker menarik payout + bond-nya lewat claim di halaman task Nano.</small></div></div>
@@ -942,7 +944,7 @@ var AZZLE_CFG = {
   scopeRegistry:"0x97FaF81D5c29D45cF18e56CE9BaabB6E1F840949",
   worker:"0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3",
   minBudget6:100n, maxBudget6:49990000n, maxDeposit6:50000000n,
-  submitWindowSec:60, pickWindowSec:86400, taskWindowSec:86400
+  submitWindowSec:600, pickWindowSec:86400, taskWindowSec:86400
 };
 var AZSEL = { postMode:"0x6ef7ef50", publish:"0x0560c7a8", pick:"0xa62f4550",
   deposit:"0xb6b55f25", approve:"0x095ea7b3", balanceOf:"0x70a08231",
@@ -1023,7 +1025,7 @@ function notifyOrder(o){
       return res.json().catch(function(){ return null; });
     }).then(function(data){
       if(data && (data.success===true || data.success==="true")){
-        setStatus("✓ Order terkirim ke Pipora. Tunggu link preview gambarnya sebelum isi deposit/buat task, karena jendela submit worker cuma 1 menit.",true);
+        setStatus("✓ Order terkirim ke Pipora. Tunggu link preview gambarnya sebelum isi deposit/buat task, karena jendela submit worker cuma 10 menit.",true);
       } else if(!retried){
         setTimeout(function(){ attempt(true); },5000);
       } else {
@@ -1260,7 +1262,9 @@ function azU256(bi){ return BigInt(bi).toString(16).padStart(64,"0"); }
 function azAddrWord(a){ return a.replace(/^0x/i,"").toLowerCase().padStart(64,"0"); }
 function azToUsdc6(str){
   if(str==null) return null;
-  str=String(str).trim(); if(!/^\d+(\.\d+)?$/.test(str)) return null;
+  /* Keyboard HP Indonesia memberi koma desimal ("0,29") — normalisasi
+     jadi titik sebelum validasi, berlaku deposit maupun budget task. */
+  str=String(str).trim().replace(/,/g,"."); if(!/^\d+(\.\d+)?$/.test(str)) return null;
   var parts=str.split("."), v=BigInt(parts[0])*1000000n;
   if(parts[1]) v+=BigInt((parts[1]+"000000").slice(0,6));
   return v;
@@ -1312,9 +1316,13 @@ function azPublishData(taskId, scope){
   return AZSEL.publish+azU256(BigInt(taskId))+azEncodeString(scope);
 }
 function azPostModeData(budget, nowSec){
-  var deadline=BigInt(nowSec+AZZLE_CFG.taskWindowSec);
+  /* Buffer 300 detik di bawah batas maksimum 24 jam kontrak: jam HP
+     customer yang lebih cepat dari waktu chain tidak lagi membuat
+     deadline > now+24jam dan postMode revert "TRv2: post". */
+  var deadlineSec=nowSec+AZZLE_CFG.taskWindowSec-300;
+  var deadline=BigInt(deadlineSec);
   var submit=BigInt(nowSec+AZZLE_CFG.submitWindowSec);
-  var pick=BigInt(nowSec+AZZLE_CFG.submitWindowSec+AZZLE_CFG.pickWindowSec);
+  var pick=BigInt(Math.min(nowSec+AZZLE_CFG.submitWindowSec+AZZLE_CFG.pickWindowSec, deadlineSec));
   /* params = abi.encode(uint64 submitDeadline, uint64 pickDeadline), 64 byte */
   var params=azU256(submit)+azU256(pick);
   return AZSEL.postMode+azAddrWord(AZZLE_CFG.bountyMode)+azU256(budget)
@@ -1476,6 +1484,11 @@ function azRenderPickList(){
     btn.addEventListener("click",function(){ azPick(parseInt(btn.getAttribute("data-pick"),10)); });
   });
 }
+function azSetHint(id, text){
+  var h=document.getElementById(id); if(!h) return;
+  h.textContent=text||"";
+  h.style.display=text?"":"none";
+}
 function azRender(){
   var ready=!!(pv.user&&pv.wallet&&pv.provider) && !az.busy;
   var b=azBudget6(), usdcIn=azUsdcIn();
@@ -1483,12 +1496,49 @@ function azRender(){
     && az.intakePaused===false);
   var depAppr=$("#azDepApprove"), depFund=$("#azDepFund");
   if(depAppr) depAppr.disabled=!depOk;
-  if(depFund) depFund.disabled=!(depOk && az.usdcAllowance!==null && az.usdcAllowance>=usdcIn
+  var fundOk=!!(depOk && az.usdcAllowance!==null && az.usdcAllowance>=usdcIn
     && az.usdcBalance!==null && az.usdcBalance>=usdcIn);
+  if(depFund) depFund.disabled=!fundOk;
   var dq=$("#azDepQuote"); if(dq) dq.textContent=azDepQuoteText();
   var post=$("#azPost");
-  if(post) post.disabled=!(ready && lastOrder && b && b>=AZZLE_CFG.minBudget6
+  var postOk=!!(ready && lastOrder && b && b>=AZZLE_CFG.minBudget6
     && b<=AZZLE_CFG.maxBudget6 && az.taskId==null && azDepositReady());
+  if(post) post.disabled=!postOk;
+  /* Tombol mati harus bilang kenapa — alasan pertama yang menghalangi
+     tampil persis di bawah tombolnya, bukan diam. */
+  var loginReason=az.busy
+    ? "Transaksi sedang diproses — tunggu receipt on-chain dulu."
+    : !pv.user
+      ? "Login Privy belum siap — masuk dengan email di kotak wallet di atas dulu."
+      : !(pv.wallet&&pv.provider)
+        ? "Login Privy belum siap — embedded wallet belum terhubung, tunggu sebentar atau muat ulang halaman."
+        : "";
+  var depReasons=[];
+  if(loginReason) depReasons.push(loginReason);
+  if(!lastOrder) depReasons.push("Order belum dibuat — isi form order di atas dulu.");
+  else if(lastOrder.resumed) depReasons.push("Task yang dimuat kembali tidak perlu deposit baru — lanjut pick winner di tahap 5.");
+  if(!usdcIn || usdcIn<=0n) depReasons.push("Jumlah deposit belum valid — isi angka lebih dari 0, mis. 0,29 atau 0.29.");
+  else if(usdcIn>AZZLE_CFG.maxDeposit6) depReasons.push("Jumlah deposit melebihi batas gateway Nano 50 USDC per transaksi.");
+  if(az.intakePaused===null) depReasons.push("Status gateway belum kebaca — tekan “Perbarui status on-chain” dulu.");
+  else if(az.intakePaused===true) depReasons.push("Gateway Nano sedang pause (intakePaused) — deposit diblokir sampai intake dibuka lagi.");
+  azSetHint("azDepApproveHint", depOk?"":depReasons[0]);
+  var fundReasons=depReasons.slice();
+  if(usdcIn && usdcIn>0n && usdcIn<=AZZLE_CFG.maxDeposit6){
+    if(az.usdcAllowance===null) fundReasons.push("Allowance USDC belum kebaca — tekan “Perbarui status on-chain” dulu.");
+    else if(az.usdcAllowance<usdcIn) fundReasons.push("Allowance USDC belum cukup ("+azFmtUsdc6(az.usdcAllowance)+" dari "+azFmtUsdc6(usdcIn)+" USDC) — klik Approve USDC dulu.");
+    else if(az.usdcBalance===null) fundReasons.push("Saldo USDC wallet belum kebaca — tekan “Perbarui status on-chain” dulu.");
+    else if(az.usdcBalance<usdcIn) fundReasons.push("Saldo USDC wallet "+azFmtUsdc6(az.usdcBalance)+" USDC, kurang "+azFmtUsdc6(usdcIn-az.usdcBalance)+" USDC dari jumlah deposit — top-up USDC di jaringan Base dulu.");
+  }
+  azSetHint("azDepFundHint", fundOk?"":fundReasons[0]);
+  var postReasons=[];
+  if(loginReason) postReasons.push(loginReason);
+  if(!lastOrder) postReasons.push("Order belum dibuat — isi form order di atas dulu.");
+  else if(az.taskId!=null) postReasons.push("Task Nano #"+az.taskId+" sudah dibuat — jangan buat task kedua, lanjut tahap berikutnya di bawah.");
+  else if(!b || b<AZZLE_CFG.minBudget6 || b>AZZLE_CFG.maxBudget6) postReasons.push("Budget task belum valid — isi antara 0,0001 dan 49,99 USDC, mis. 0,2 atau 0.2.");
+  else if(!az.quote || az.quoteBudget!==b) postReasons.push("Quote fee untuk budget ini belum kebaca — tekan “Perbarui status on-chain” dulu.");
+  else if(az.depositAvail===null) postReasons.push("Deposit tersedia belum kebaca — tekan “Perbarui status on-chain” dulu.");
+  else if(az.depositAvail<azRequiredAvail(b,az.quote)) postReasons.push("Deposit tersedia belum cukup: "+azFmtUsdc6(az.depositAvail)+" USDC, butuh "+azFmtUsdc6(azRequiredAvail(b,az.quote))+" USDC — kurang "+azFmtUsdc6(azRequiredAvail(b,az.quote)-az.depositAvail)+" USDC. Isi deposit di tahap 2 dulu.");
+  azSetHint("azPostHint", postOk?"":postReasons[0]);
   azRenderPickList();
   if(lastOrder) azApplyState(az.chainState);
 }
@@ -1496,7 +1546,7 @@ function azRefreshInfo(){
   var box=$("#azWalletInfo"); if(!box) return;
   if(!pv.wallet){
     box.textContent="Saldo USDC, deposit Nano, dan quote fee dibaca dari blockchain setelah kamu masuk.";
-    azRender(); return;
+    azRender(); return Promise.resolve();
   }
   var w=pv.wallet.address, b=azBudget6();
   var jobs=[
@@ -1514,7 +1564,7 @@ function azRefreshInfo(){
     jobs.push(azTry(azCall(AZZLE_CFG.tierPolicy, AZSEL.quoteIdFor+azU256(b))
       .then(function(qid){ return azCall(AZZLE_CFG.tierPolicy, AZSEL.quoteFor+azU256(BigInt(qid))+azU256(b)); })));
   } else jobs.push(Promise.resolve(null));
-  Promise.all(jobs).then(function(rs){
+  return Promise.all(jobs).then(function(rs){
     az.usdcBalance=rs[0].ok?BigInt(rs[0].v):null;
     az.usdcAllowance=rs[1].ok?BigInt(rs[1].v):null;
     az.depositTotal=rs[2].ok?BigInt(rs[2].v):null;
@@ -1545,6 +1595,17 @@ function azRefreshInfo(){
   }).catch(function(e){
     box.textContent="Gagal membaca data on-chain: "+pvErrText(e);
   }).then(function(){ azRender(); });
+}
+/* Setelah deposit berhasil, baca ulang status on-chain otomatis sampai
+   deposit tersedia kebaca cukup — RPC bisa sesaat mengembalikan saldo
+   lama, jadi customer tidak perlu tap “Perbarui status on-chain”
+   manual supaya tombol Buat Task Nano nyala. */
+function azRefreshUntilDepositReady(tries){
+  return azRefreshInfo().then(function(){
+    if(azDepositReady() || tries<=0) return;
+    return new Promise(function(r){ setTimeout(r,2500); })
+      .then(function(){ return azRefreshUntilDepositReady(tries-1); });
+  });
 }
 function azLoadTask(){
   if(az.taskId==null) return Promise.resolve();
@@ -1652,7 +1713,7 @@ $("#azDepFund").addEventListener("click",function(){
   if(az.busy) return;
   var g=azDepGuard(); if(!g) return;
   az.busy=true; azRender();
-  var depositBefore=null;
+  var depositBefore=null, funded=false;
   Promise.all([
     azTry(azCall(AZZLE_CFG.gateway, AZSEL.intakePaused)),
     azTry(azCall(AZZLE_CFG.usdc, AZSEL.allowance+azAddrWord(pv.wallet.address)+azAddrWord(AZZLE_CFG.gateway))),
@@ -1677,12 +1738,19 @@ $("#azDepFund").addEventListener("click",function(){
       var after=rs[0].ok?BigInt(rs[0].v):null;
       var avail=rs[1].ok?BigInt(rs[1].v):null;
       var credited=(after!==null && depositBefore!==null)?(after-depositBefore):null;
+      funded=true;
+      if(after!==null) az.depositTotal=after;
+      if(avail!==null) az.depositAvail=avail;
       azOk("Deposit Nano terkredit on-chain"+(credited!==null?(" sebesar "+azFmtUsdc6(credited)+" USDC"):"")
-        +(avail!==null?(" — deposit tersedia sekarang "+azFmtUsdc6(avail)+" USDC"):"")+". Tx: "+r.hash);
+        +(avail!==null?(" — deposit tersedia sekarang "+azFmtUsdc6(avail)+" USDC"):"")
+        +". Status on-chain diperbarui otomatis — tombol Buat Task Nano di tahap 3 nyala begitu deposit kebaca cukup. Tx: "+r.hash);
     });
   }).catch(function(e){
     azFail("deposit() gagal: "+pvErrText(e));
-  }).then(function(){ az.busy=false; azRefreshInfo(); });
+  }).then(function(){
+    az.busy=false; azRender();
+    if(funded) azRefreshUntilDepositReady(6); else azRefreshInfo();
+  });
 });
 $("#azPost").addEventListener("click",function(){
   if(az.busy || !azGuard()) return;
@@ -1709,7 +1777,7 @@ $("#azPost").addEventListener("click",function(){
     before=rs[2].ok?BigInt(rs[2].v):null;
     var data=azPostModeData(budget, Math.floor(Date.now()/1000));
     return azSimulate(pv.wallet.address, AZZLE_CFG.taskRegistry, data).then(function(){
-      azOk("Mengirim postMode(Bounty, "+azFmtUsdc6(budget)+" USDC, submit 1 menit, pick maks. 24 jam setelahnya) ke TaskRegistry Nano…");
+      azOk("Mengirim postMode(Bounty, "+azFmtUsdc6(budget)+" USDC, submit 10 menit, pick maks. sampai deadline task ±24 jam) ke TaskRegistry Nano…");
       return azSend(AZZLE_CFG.taskRegistry, data);
     });
   }).then(function(r){
