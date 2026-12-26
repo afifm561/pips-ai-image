@@ -366,6 +366,10 @@ a.btn{text-decoration:none}
               <span style="align-self:flex-end"><button class="btn" type="button" id="azResumeBtn">Muat task</button></span>
             </div>
             <div id="azResumeMsg" role="status" aria-live="polite"></div>
+            <div class="azForgetWrap hidden" style="margin-top:12px">
+              <button class="btn light azForgetBtn" type="button">Order baru — lupakan task lama</button>
+              <p class="ordnote" style="margin-top:8px">Klik ini kalau task yang termuat di atas bukan order yang mau kamu lanjutkan (misalnya task lama dari sesi/browser sebelumnya) dan kamu mau buat order baru. Ini hanya menghapus task itu dari browser ini supaya tombol deposit aktif lagi — <b>tidak membatalkan apa pun on-chain</b>, deposit yang sudah ada di vault tetap bisa dipakai, dan task lama tetap bisa dimuat lagi kapan pun lewat nomornya di atas.</p>
+            </div>
           </div>
           <div class="walletbox">
             <div class="ordlabel">Biaya Azzle Nano — baca sebelum order</div>
@@ -431,7 +435,7 @@ Worker Pipora       0x1b9cA7b297a736f4FE01256C9e2d499c79dEFFb3</div>
               </div></div>
               <div class="tstep todo" id="azS3"><span class="tdot">3</span><div><b>Buat task Bounty — postMode(BountyMode, budget, deadline, params) + publish scope</b><small>Dikirim dari wallet poster ke TaskRegistry Nano. Budget terkunci di escrow dari depositmu, entry + live reserve dikunci sebagai collateral, access fee dipotong dan tidak refundable. Setelah task terbuat, scope order diterbitkan on-chain lewat TaskScopeRegistry (tanpa email/nama).</small><div class="row" style="margin-top:8px"><button class="btn" type="button" id="azPost" disabled>Buat Task Nano</button><span class="mono" id="azPostTx" style="font-size:12px"></span></div><p class="ordnote" id="azPostHint" role="status" aria-live="polite" style="margin-top:6px;display:none"></p></div></div>
               <div class="tstep todo" id="azS4"><span class="tdot">4</span><div><b>Pipora submit hasil — dari wallet worker 0x1b9c…FFb3</b><small>Worker Pipora submit lewat halaman task Nano (link tampil setelah task terbuat) dan mengunci bond submit sebesar live reserve dari wallet-nya sendiri. Preview gambar tampil di panel “Hasil gambar kamu” di halaman ini; gambar final tanpa watermark dibuka setelah pembayaran/pick selesai. Tahap ini bukan tombol di halaman ini karena wallet worker bukan wallet poster.</small><div class="outbox mono" id="azWorkerInfo" style="font-size:12.5px">Link task Nano dan status submission tampil di sini setelah task terbuat.</div></div></div>
-              <div class="tstep todo" id="azS5"><span class="tdot">5</span><div><b>Pick winner — pick(taskId, index)</b><small>Setelah hasil kamu terima dan puas, pilih submission dari wallet worker Pipora (0x1b9c…FFb3) di daftar bawah ini. Budget cair ke Pipora; jangan pick submission dari wallet lain.</small><div id="azPickList" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><span class="mono" id="azPickTx" style="font-size:12px"></span></div></div></div>
+              <div class="tstep todo" id="azS5"><span class="tdot">5</span><div><b>Pick winner — pick(taskId, index)</b><small>Setelah hasil kamu terima dan puas, pilih submission dari wallet worker Pipora (0x1b9c…FFb3) di daftar bawah ini. Budget cair ke Pipora; jangan pick submission dari wallet lain.</small><div id="azPickList" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><span class="mono" id="azPickTx" style="font-size:12px"></span></div><div class="azForgetWrap hidden" style="margin-top:12px"><button class="btn light azForgetBtn" type="button">Order baru — lupakan task lama</button><p class="ordnote" style="margin-top:8px">Bukan task kamu, atau mau order baru? Klik ini untuk melupakan task ini dari browser ini dan mengaktifkan lagi alur deposit — tidak membatalkan apa pun on-chain.</p></div></div></div>
               <div class="tstep todo" id="azS6"><span class="tdot">6</span><div><b>Selesai — collateral &amp; payout</b><small>Setelah pick, task berstatus COMPLETED. Live reserve poster kembali ke deposit tersedia mengikuti aturan protokol; sisa deposit yang bisa ditarik (withdrawable) bisa ditarik lewat azzle.org/nano/wallet. Worker menarik payout + bond-nya lewat claim di halaman task Nano.</small></div></div>
             </div>
             <div class="row" style="margin-top:18px">
@@ -1360,9 +1364,11 @@ function azSetStep(n, mode){
 /* Task yang sudah terbuat harus bisa dilanjutkan setelah refresh/ganti
    sesi: taskId + nomor order disimpan di localStorage browser ini saat
    task berhasil dibuat (atau dimuat manual / lewat ?task=<id>), lalu
-   dimuat kembali saat halaman dibuka. Sesi Privy sendiri tetap di
-   memori halaman, jadi poster tetap masuk lagi dengan email yang sama
-   sebelum pick. */
+   dimuat kembali saat halaman dibuka selama task-nya belum final.
+   Task lama tidak boleh mengunci order baru: submit form order dan
+   tombol "Order baru — lupakan task lama" sama-sama menghapus ref
+   tersimpan ini. Sesi Privy sendiri tetap di memori halaman, jadi
+   poster tetap masuk lagi dengan email yang sama sebelum pick. */
 var AZ_STORE_KEY="pipora.nanoTask";
 function azSaveTaskRef(){
   try{
@@ -1378,6 +1384,57 @@ function azReadTaskRef(){
     if(!(id>0)) return null;
     return {taskId:id, orderId:(o.orderId?String(o.orderId).slice(0,64):null)};
   }catch(e){ return null; }
+}
+function azClearTaskRef(){
+  try{ localStorage.removeItem(AZ_STORE_KEY); }catch(e){}
+}
+/* Tombol "lupakan task lama" tampil selama ada task yang termuat atau
+   tersimpan di browser ini, supaya task lama tidak pernah mengunci
+   alur order baru tanpa jalan keluar yang terlihat. */
+function azSyncForgetBtn(){
+  var show=az.taskId!=null || !!azReadTaskRef();
+  document.querySelectorAll(".azForgetWrap").forEach(function(w){
+    w.classList.toggle("hidden",!show);
+  });
+}
+/* Lupakan task yang termuat/tersimpan di browser ini dan kembalikan
+   alur ke order baru. Murni lokal: tidak mengirim transaksi dan tidak
+   membatalkan apa pun on-chain — deposit di vault tetap ada dan task
+   lama tetap bisa dimuat lagi lewat nomornya. */
+function azForgetTask(opts){
+  opts=opts||{};
+  var oldId=az.taskId;
+  azClearTaskRef();
+  /* Kalau halaman dibuka dari link ?task=<id>, buang parameternya juga
+     supaya refresh tidak memuat task yang baru saja dilupakan. */
+  try{
+    var qs=new URLSearchParams(window.location.search);
+    if(qs.has("task")||qs.has("order")){
+      qs.delete("task"); qs.delete("order");
+      var rest=qs.toString();
+      window.history.replaceState(null,"",
+        window.location.pathname+(rest?("?"+rest):"")+window.location.hash);
+    }
+  }catch(e){}
+  var inp=$("#azResumeId"); if(inp) inp.value="";
+  if(lastOrder && lastOrder.resumed){
+    lastOrder=null; lastOrderText="";
+    $("#orderResult").classList.add("hidden");
+    var nm=$("#notifyMsg"); if(nm) nm.innerHTML="";
+    var om=$("#ordMsg"); if(om) om.innerHTML="";
+  }
+  azResetOrder();
+  azResumeMsg(opts.msg || ("✓ Task lama"+(oldId!=null?(" #"+oldId):"")
+    +" dilupakan dari browser ini — tidak ada yang dibatalkan on-chain. "
+    +"Isi form order di bawah untuk order baru; deposit yang sudah ada di vault tetap bisa dipakai, "
+    +"dan task lama tetap bisa dimuat lagi lewat nomornya di kotak ini."),true);
+  azSyncForgetBtn();
+  azRender();
+  if(opts.scroll){
+    var f=document.getElementById("orderForm");
+    if(f) f.scrollIntoView({behavior:"smooth",block:"start"});
+    setTimeout(function(){ var n=$("#ordName"); if(n) n.focus(); },500);
+  }
 }
 function azResumeMsg(t,ok){
   var m=$("#azResumeMsg");
@@ -1400,7 +1457,21 @@ function azResumeTask(id, orderId, opts){
   azSaveTaskRef();
   azResumeMsg("Memuat task Nano #"+id+" dari blockchain Base…",true);
   azRender();
+  azSyncForgetBtn();
   azLoadTask().then(function(){
+    /* Auto-resume dari simpanan browser hanya untuk task yang masih
+       bisa di-pick. Task yang sudah final (COMPLETED/CANCELLED/
+       RESOLVED) atau tidak ada (NONE) dibuang dari simpanan dan panel
+       resume ditutup, supaya tidak mengunci order baru. Muat manual /
+       link ?task= tetap ditampilkan apa adanya. */
+    if(opts.auto && az.taskId===id && lastOrder && lastOrder.resumed
+       && (az.chainState===0 || az.chainState===5 || az.chainState===6 || az.chainState===7)){
+      azForgetTask({scroll:false,msg:"Task Nano #"+id+" yang tersimpan di browser ini sudah "
+        +(AZSTATES[az.chainState]||"selesai")
+        +", jadi tidak dimuat lagi. Silakan isi form order di bawah untuk order baru — "
+        +"task lama tetap bisa dimuat manual lewat nomornya di kotak ini."});
+      return;
+    }
     var st=(az.chainState!==null&&az.chainState!==undefined)?(AZSTATES[az.chainState]||az.chainState):"gagal dibaca";
     var loginHint=(pv.user&&pv.wallet)
       ? ((az.poster&&pv.wallet.address.toLowerCase()!==az.poster.toLowerCase())
@@ -1417,6 +1488,10 @@ function azResumeTask(id, orderId, opts){
   });
 }
 function azResetOrder(){
+  /* Order baru / lupakan task lama: buang juga ref task tersimpan di
+     localStorage, bukan cuma state di memori — kalau tidak, refresh
+     berikutnya memuat lagi task lama dan mengunci deposit order baru. */
+  azClearTaskRef();
   az.taskId=null; az.chainState=null; az.submissions=[]; az.poster=null;
   ["azDepApproveTx","azDepFundTx","azPostTx","azPickTx"].forEach(function(id){ var t=document.getElementById(id); if(t) t.textContent=""; });
   var m=$("#depMsg"); if(m) m.innerHTML="";
@@ -1516,7 +1591,7 @@ function azRender(){
   var depReasons=[];
   if(loginReason) depReasons.push(loginReason);
   if(!lastOrder) depReasons.push("Order belum dibuat — isi form order di atas dulu.");
-  else if(lastOrder.resumed) depReasons.push("Task yang dimuat kembali tidak perlu deposit baru — lanjut pick winner di tahap 5.");
+  else if(lastOrder.resumed) depReasons.push("Task yang dimuat kembali tidak perlu deposit baru — lanjut pick winner di tahap 5, atau klik “Order baru — lupakan task lama” kalau mau buat order baru.");
   if(!usdcIn || usdcIn<=0n) depReasons.push("Jumlah deposit belum valid — isi angka lebih dari 0, mis. 0,29 atau 0.29.");
   else if(usdcIn>AZZLE_CFG.maxDeposit6) depReasons.push("Jumlah deposit melebihi batas gateway Nano 50 USDC per transaksi.");
   if(az.intakePaused===null) depReasons.push("Status gateway belum kebaca — tekan “Perbarui status on-chain” dulu.");
@@ -1541,6 +1616,7 @@ function azRender(){
   azSetHint("azPostHint", postOk?"":postReasons[0]);
   azRenderPickList();
   if(lastOrder) azApplyState(az.chainState);
+  azSyncForgetBtn();
 }
 function azRefreshInfo(){
   var box=$("#azWalletInfo"); if(!box) return;
@@ -1616,6 +1692,9 @@ function azLoadTask(){
     azTry(azCall(AZZLE_CFG.scopeRegistry, AZSEL.scopeOf+azU256(BigInt(id)))),
     azTry(azCall(AZZLE_CFG.taskRegistry, AZSEL.tasks+azU256(BigInt(id))))
   ]).then(function(rs){
+    /* Task sudah dilupakan/diganti selagi dibaca — jangan hidupkan lagi
+       state task lama dari respons yang terlambat. */
+    if(az.taskId!==id) return;
     az.poster=(rs[3]&&rs[3].ok&&rs[3].v&&rs[3].v.length>=66)?azAddrFromWord(rs[3].v,0):null;
     var st=rs[0].ok?rs[0].v:null;
     var count=rs[1].ok?Number(BigInt(rs[1].v)):0;
@@ -1629,6 +1708,7 @@ function azLoadTask(){
       });
     })(i);
     return chain.then(function(){
+      if(az.taskId!==id) return;
       az.submissions=subs.filter(Boolean);
       var wi=$("#azWorkerInfo");
       if(wi) wi.innerHTML="Task Nano #"+id+" · "+(st!==null?(AZSTATES[st]||st):"state gagal dibaca")
@@ -1854,6 +1934,9 @@ $("#azUsdcAmount").addEventListener("input",azRender);
 $("#azResumeBtn").addEventListener("click",function(){
   azResumeTask($("#azResumeId").value, null, {scroll:true});
 });
+document.querySelectorAll(".azForgetBtn").forEach(function(b){
+  b.addEventListener("click",function(){ azForgetTask({scroll:true}); });
+});
 $("#azResumeId").addEventListener("keydown",function(e){
   if(e.key==="Enter"){ e.preventDefault(); azResumeTask(this.value, null, {scroll:true}); }
 });
@@ -1866,7 +1949,8 @@ $("#azResumeId").addEventListener("keydown",function(e){
     return;
   }
   var saved=azReadTaskRef();
-  if(saved) azResumeTask(saved.taskId, saved.orderId, {scroll:false});
+  if(saved) azResumeTask(saved.taskId, saved.orderId, {scroll:false, auto:true});
+  azSyncForgetBtn();
 })();
 
 function pvInit(){
